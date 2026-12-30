@@ -79,16 +79,15 @@ const MealPlanner = () => {
       if (target.recipeId != null) {
         const recipe = recipeById.get(target.recipeId);
         if (target.isSportDay && recipe && !recipe.sportMeal) {
-          const otherWeekRecipes = updated
-            .filter(d => d.isoDate !== isoDate && d.recipeId != null)
-            .map(d => recipeById.get(d.recipeId))
-            .filter(Boolean);
+          const otherDays = updated
+            .filter(d => d.isoDate !== isoDate)
+            .map(d => ({ isoDate: d.isoDate, recipe: d.recipeId != null ? recipeById.get(d.recipeId) : null }));
           const { recipe: newRecipe, relaxed } = rerollDay({
             day: { ...target, date: new Date(target.isoDate), recipe },
             sportDayMap: Object.fromEntries(updated.map(d => [d.isoDate, d.isSportDay])),
             recipes,
             history,
-            otherWeekRecipes,
+            otherDays,
           });
           return updated.map(d =>
             d.isoDate === isoDate ? { ...d, recipeId: newRecipe ? newRecipe.id : null, relaxed } : d
@@ -114,10 +113,9 @@ const MealPlanner = () => {
   const handleRerollDay = isoDate => {
     setDays(prev => {
       const target = prev.find(d => d.isoDate === isoDate);
-      const otherWeekRecipes = prev
-        .filter(d => d.isoDate !== isoDate && d.recipeId != null)
-        .map(d => recipeById.get(d.recipeId))
-        .filter(Boolean);
+      const otherDays = prev
+        .filter(d => d.isoDate !== isoDate)
+        .map(d => ({ isoDate: d.isoDate, recipe: d.recipeId != null ? recipeById.get(d.recipeId) : null }));
       const sportDayMap = Object.fromEntries(prev.map(d => [d.isoDate, d.isSportDay]));
       const recipe = target.recipeId != null ? recipeById.get(target.recipeId) : null;
       const { recipe: newRecipe, relaxed } = rerollDay({
@@ -125,7 +123,7 @@ const MealPlanner = () => {
         sportDayMap,
         recipes,
         history,
-        otherWeekRecipes,
+        otherDays,
       });
       return prev.map(d =>
         d.isoDate === isoDate ? { ...d, recipeId: newRecipe ? newRecipe.id : null, relaxed } : d

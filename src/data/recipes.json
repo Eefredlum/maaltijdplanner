@@ -18,7 +18,8 @@
     "takeaway": false,
     "categories": [
       "kip",
-      "rijst"
+      "rijst",
+      "aardappels"
     ]
   },
   {
@@ -32,7 +33,9 @@
     "sportMeal": false,
     "special": false,
     "takeaway": false,
-    "categories": []
+    "categories": [
+      "aardappels"
+    ]
   },
   {
     "id": 3,
@@ -47,7 +50,9 @@
     "sportMeal": false,
     "special": false,
     "takeaway": false,
-    "categories": []
+    "categories": [
+      "aardappels"
+    ]
   },
   {
     "id": 4,
@@ -62,7 +67,9 @@
     "sportMeal": false,
     "special": false,
     "takeaway": false,
-    "categories": []
+    "categories": [
+      "aardappels"
+    ]
   },
   {
     "id": 5,
@@ -150,7 +157,9 @@
     "sportMeal": false,
     "special": false,
     "takeaway": false,
-    "categories": []
+    "categories": [
+      "aardappels"
+    ]
   },
   {
     "id": 11,
@@ -282,7 +291,9 @@
     "sportMeal": false,
     "special": false,
     "takeaway": false,
-    "categories": []
+    "categories": [
+      "aardappels"
+    ]
   },
   {
     "id": 18,
@@ -354,7 +365,8 @@
     "special": false,
     "takeaway": false,
     "categories": [
-      "kip"
+      "kip",
+      "aardappels"
     ]
   },
   {
@@ -525,7 +537,9 @@
     "sportMeal": false,
     "special": true,
     "takeaway": true,
-    "categories": []
+    "categories": [
+      "aardappels"
+    ]
   },
   {
     "id": 33,

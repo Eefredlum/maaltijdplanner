@@ -6,7 +6,12 @@ const KEYS = {
   HISTORY: 'mealplanner.history', // [{ recipeId, date }]
   WEEKS: 'mealplanner.weeks', // saved (confirmed) week plans
   CURRENT_PLAN: 'mealplanner.currentPlan', // in-progress, not yet saved week
+  CATEGORY_SCHEMA_VERSION: 'mealplanner.categorySchemaVersion',
 };
+
+// Bump when CATEGORY_DEFINITIONS gains a key that existing stored recipes should be
+// retroactively tagged with (once only, so manual corrections afterwards aren't undone).
+const CURRENT_CATEGORY_SCHEMA_VERSION = 2;
 
 function readJSON(key, fallback) {
   try {
@@ -33,13 +38,28 @@ function migrateRecipe(recipe) {
   return migrated;
 }
 
+// One-time retroactive tagging for category keys added after recipes were first saved
+// (e.g. 'aardappels'), without touching categories the user may have corrected by hand.
+function backfillNewCategories(recipes) {
+  const version = Number(readJSON(KEYS.CATEGORY_SCHEMA_VERSION, 1));
+  if (version >= CURRENT_CATEGORY_SCHEMA_VERSION) return recipes;
+  const updated = recipes.map(recipe => {
+    const detected = detectCategories(recipe.name, recipe.ingredients);
+    const missing = detected.filter(cat => !recipe.categories.includes(cat));
+    return missing.length ? { ...recipe, categories: [...recipe.categories, ...missing] } : recipe;
+  });
+  writeJSON(KEYS.CATEGORY_SCHEMA_VERSION, CURRENT_CATEGORY_SCHEMA_VERSION);
+  return updated;
+}
+
 export function getRecipes() {
   const stored = readJSON(KEYS.RECIPES, null);
   if (!stored) {
+    writeJSON(KEYS.CATEGORY_SCHEMA_VERSION, CURRENT_CATEGORY_SCHEMA_VERSION);
     writeJSON(KEYS.RECIPES, baseRecipes);
     return baseRecipes;
   }
-  const migrated = stored.map(migrateRecipe);
+  const migrated = backfillNewCategories(stored.map(migrateRecipe));
   if (JSON.stringify(migrated) !== JSON.stringify(stored)) writeJSON(KEYS.RECIPES, migrated);
   return migrated;
 }

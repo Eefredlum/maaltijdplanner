@@ -20,16 +20,18 @@ function exceedsCategoryLimits(recipe, categoryCounts) {
   );
 }
 
-function filterRecipes(recipes, { date, isSportDay, history, excludeIds, specialUsedThisWeek, categoryCounts, ignoreSeason, ignoreHistory, ignoreSport }) {
+function filterRecipes(recipes, { date, isSportDay, history, excludeIds, specialUsedThisWeek, categoryCounts, adjacentCategories, ignoreSeason, ignoreHistory, ignoreSport }) {
   const currentSeason = getCurrentSeason(new Date(date));
   const weekday = new Date(date).getDay();
   return recipes.filter(recipe => {
     if (excludeIds.has(recipe.id)) return false;
     // Hard rules, never relaxed: afhaalmaaltijden alleen op donderdag/vrijdag/zaterdag,
-    // max 1 speciaal per week, max N keer per week per categorie (kip/pasta/rijst).
+    // max 1 speciaal per week, max N keer per week per categorie, nooit dezelfde categorie
+    // (kip/pasta/rijst/aardappels) twee dagen achter elkaar.
     if (recipe.takeaway && !ALLOWED_TAKEAWAY_WEEKDAYS.includes(weekday)) return false;
     if (recipe.special && specialUsedThisWeek) return false;
     if (exceedsCategoryLimits(recipe, categoryCounts)) return false;
+    if ((recipe.categories || []).some(cat => adjacentCategories.has(cat))) return false;
     if (!ignoreSeason && !isSeasonEligible(recipe.season, currentSeason)) return false;
     if (!ignoreHistory && wasRecentlyUsed(recipe, date, history)) return false;
     if (!ignoreSport && isSportDay && !recipe.sportMeal) return false;
@@ -43,7 +45,7 @@ function pickRandom(list) {
 }
 
 // Tries progressively relaxed constraint sets so a suggestion is (almost) always found.
-export function pickMealForDay({ date, isSportDay, recipes, history, excludeIds, specialUsedThisWeek = false, categoryCounts = {} }) {
+export function pickMealForDay({ date, isSportDay, recipes, history, excludeIds, specialUsedThisWeek = false, categoryCounts = {}, adjacentCategories = new Set() }) {
   const attempts = isSportDay
     ? [
         { ignoreSeason: false, ignoreHistory: false, ignoreSport: false },
@@ -63,7 +65,7 @@ export function pickMealForDay({ date, isSportDay, recipes, history, excludeIds,
       ];
 
   for (const attempt of attempts) {
-    const candidates = filterRecipes(recipes, { date, isSportDay, history, excludeIds, specialUsedThisWeek, categoryCounts, ...attempt });
+    const candidates = filterRecipes(recipes, { date, isSportDay, history, excludeIds, specialUsedThisWeek, categoryCounts, adjacentCategories, ...attempt });
     const recipe = pickRandom(candidates);
     if (recipe) {
       const relaxed = [];
@@ -80,6 +82,7 @@ export function generateWeekPlan({ weekDays, sportDayMap, recipes, history }) {
   const excludeIds = new Set();
   let specialUsedThisWeek = false;
   const categoryCounts = {};
+  let previousCategories = new Set();
   return weekDays.map(day => {
     const isSportDay = !!sportDayMap[day.isoDate];
     const { recipe, relaxed } = pickMealForDay({
@@ -90,7 +93,9 @@ export function generateWeekPlan({ weekDays, sportDayMap, recipes, history }) {
       excludeIds,
       specialUsedThisWeek,
       categoryCounts,
+      adjacentCategories: previousCategories,
     });
+    previousCategories = new Set(recipe ? recipe.categories || [] : []);
     if (recipe) {
       excludeIds.add(recipe.id);
       if (recipe.special) specialUsedThisWeek = true;
@@ -102,17 +107,22 @@ export function generateWeekPlan({ weekDays, sportDayMap, recipes, history }) {
   });
 }
 
-// `otherWeekRecipes`: recipes already placed on the other days of this same week.
-export function rerollDay({ day, sportDayMap, recipes, history, otherWeekRecipes }) {
+// `otherDays`: the other days of this same week, each as { isoDate, recipe }.
+export function rerollDay({ day, sportDayMap, recipes, history, otherDays }) {
   const isSportDay = !!sportDayMap[day.isoDate];
-  const excludeIds = new Set(otherWeekRecipes.map(r => r.id));
+  const plannedOtherDays = otherDays.filter(d => d.recipe);
+  const excludeIds = new Set(plannedOtherDays.map(d => d.recipe.id));
   if (day.recipe) excludeIds.add(day.recipe.id);
-  const specialUsedThisWeek = otherWeekRecipes.some(r => r.special);
+  const specialUsedThisWeek = plannedOtherDays.some(d => d.recipe.special);
   const categoryCounts = {};
-  otherWeekRecipes.forEach(r => {
-    (r.categories || []).forEach(cat => {
+  plannedOtherDays.forEach(d => {
+    (d.recipe.categories || []).forEach(cat => {
       categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
     });
   });
-  return pickMealForDay({ date: day.date, isSportDay, recipes, history, excludeIds, specialUsedThisWeek, categoryCounts });
+  const adjacentCategories = new Set();
+  plannedOtherDays
+    .filter(d => daysBetween(d.isoDate, day.isoDate) === 1)
+    .forEach(d => (d.recipe.categories || []).forEach(cat => adjacentCategories.add(cat)));
+  return pickMealForDay({ date: day.date, isSportDay, recipes, history, excludeIds, specialUsedThisWeek, categoryCounts, adjacentCategories });
 }
